@@ -46,6 +46,8 @@ dependencies = [
     "langchain-community>=0.3.27",
     "cachetools>=6.2.2,<7.0.0",
     "litellm>=1.80.11",
+    "lancedb>=0.29.2",
+    "sentence-transformers>=5.2.2",
 ]
 
 [project.scripts]

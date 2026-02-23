@@ -33,9 +33,16 @@ JSONTypes = str | float | int | bool | list | dict
 class MemoryTypeEnum(str, Enum):
     """Enum for memory types with string values"""
 
+    # Core memory types
     EPISODIC = "episodic"
     SEMANTIC = "semantic"
     MESSAGE = "message"
+    # Extended memory types (from easy-mcp-memory)
+    THREAD = "thread"
+    DOCUMENT = "document"
+    SKILL = "skill"
+    ARTIFACT = "artifact"
+    REFLECTION = "reflection"
 
 
 # These should match the keys in MODEL_CONFIGS

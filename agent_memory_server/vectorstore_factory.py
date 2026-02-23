@@ -185,12 +185,76 @@ def create_redis_vectorstore(embeddings: Embeddings) -> VectorStore:
         raise
 
 
+def create_lancedb_vectorstore(embeddings: Embeddings | None = None) -> VectorStoreAdapter:
+    """Create a LanceDB VectorStore adapter.
+
+    This factory function creates a LanceDB adapter for local file-based
+    vector storage. LanceDB doesn't use LangChain embeddings - it uses
+    sentence-transformers directly.
+
+    Args:
+        embeddings: Ignored - LanceDB uses its own embedding model
+
+    Returns:
+        A LanceDBVectorStoreAdapter instance
+    """
+    from agent_memory_server.lancedb_adapter import LanceDBVectorStoreAdapter
+
+    return LanceDBVectorStoreAdapter(
+        db_path=settings.lancedb_path,
+        embedding_model=settings.lancedb_embedding_model,
+    )
+
+
+def create_markdown_memory_store(embeddings: Embeddings | None = None) -> VectorStoreAdapter:
+    """Create a MemoryStore with markdown storage backend.
+
+    This factory function creates a MemoryStore that:
+    1. Stores memories as markdown files with YAML frontmatter
+    2. Uses LanceDB for semantic vector search
+    3. Keeps storage and index automatically in sync
+
+    Args:
+        embeddings: Ignored - LanceDB uses its own embedding model
+
+    Returns:
+        A MemoryStore instance (which inherits from MemoryVectorStoreBase)
+    """
+    from agent_memory_server.lancedb_adapter import LanceDBVectorStoreAdapter
+    from agent_memory_server.memory_store import MemoryStore
+    from agent_memory_server.storage_backend import MarkdownStorageBackend
+
+    # Create storage backend
+    storage = MarkdownStorageBackend(
+        base_path=settings.markdown_storage_path,
+        memories_dir=settings.markdown_memories_dir,
+    )
+
+    # Create LanceDB adapter
+    lancedb = LanceDBVectorStoreAdapter(
+        db_path=settings.lancedb_path,
+        embedding_model=settings.lancedb_embedding_model,
+    )
+
+    return MemoryStore(storage, lancedb)
+
+
 def create_vectorstore_adapter() -> VectorStoreAdapter:
     """Create a VectorStore adapter using the configured factory function.
+
+    When storage_backend="markdown", creates a MemoryStore with markdown
+    file storage and LanceDB indexing. Otherwise uses the vectorstore_factory
+    setting to create the appropriate backend.
 
     Returns:
         A VectorStoreAdapter instance configured for the selected backend
     """
+    # Check if markdown storage backend is configured
+    if settings.storage_backend == "markdown":
+        logger.info("Creating MemoryStore with markdown storage backend")
+        return create_markdown_memory_store()
+
+    # Use the configured factory function for other backends
     embeddings = create_embeddings()
     factory_path = settings.vectorstore_factory
 

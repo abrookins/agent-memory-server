@@ -43,10 +43,20 @@ def version():
 
 
 @cli.command()
-def rebuild_index():
-    """Rebuild the search index."""
+@click.option(
+    "--batch-size",
+    default=100,
+    help="Number of memories to index per batch (for markdown storage).",
+)
+def rebuild_index(batch_size: int):
+    """Rebuild the search index.
+
+    For Redis backend: Drops and recreates the Redis search index.
+    For Markdown backend: Scans all markdown files and rebuilds the LanceDB index.
+    """
     import asyncio
 
+    from agent_memory_server.memory_store import MemoryStore
     from agent_memory_server.vectorstore_adapter import RedisVectorStoreAdapter
     from agent_memory_server.vectorstore_factory import get_vectorstore_adapter
 
@@ -56,17 +66,25 @@ def rebuild_index():
         # Get the vectorstore adapter
         adapter = await get_vectorstore_adapter()
 
-        # Only Redis adapter supports index rebuilding
+        # Handle MemoryStore (markdown backend)
+        if isinstance(adapter, MemoryStore):
+            logger.info("Rebuilding LanceDB index from markdown storage...")
+            count = await adapter.rebuild_index(batch_size=batch_size)
+            logger.info(f"Index rebuilt successfully. Indexed {count} memories.")
+            return
+
+        # Handle Redis adapter
         if isinstance(adapter, RedisVectorStoreAdapter):
             index = adapter.vectorstore.index
             logger.info(f"Dropping and recreating index '{index.name}'")
             index.create(overwrite=True)
             logger.info("Index rebuilt successfully")
-        else:
-            logger.error(
-                "Index rebuilding is only supported for Redis vectorstore. "
-                "Current vectorstore does not support this operation."
-            )
+            return
+
+        logger.error(
+            "Index rebuilding is not supported for this vectorstore type. "
+            f"Current type: {type(adapter).__name__}"
+        )
 
     asyncio.run(setup_and_run())
 

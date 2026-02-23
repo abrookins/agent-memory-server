@@ -61,6 +61,24 @@ class TestRebuildIndex:
         mock_get_adapter.assert_called_once()
         mock_index.create.assert_called_once_with(overwrite=True)
 
+    @patch("agent_memory_server.vectorstore_factory.get_vectorstore_adapter")
+    def test_rebuild_index_command_with_memory_store(self, mock_get_adapter):
+        """Test rebuild_index command with MemoryStore backend."""
+        from agent_memory_server.memory_store import MemoryStore
+
+        # Create a mock MemoryStore
+        mock_store = Mock(spec=MemoryStore)
+        mock_store.rebuild_index = AsyncMock(return_value=42)
+
+        mock_get_adapter.return_value = mock_store
+
+        runner = CliRunner()
+        result = runner.invoke(rebuild_index, ["--batch-size", "50"])
+
+        assert result.exit_code == 0
+        mock_get_adapter.assert_called_once()
+        mock_store.rebuild_index.assert_called_once_with(batch_size=50)
+
 
 class TestMigrateMemories:
     """Tests for the migrate_memories command."""

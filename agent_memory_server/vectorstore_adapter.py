@@ -157,12 +157,12 @@ class LangChainFilterProcessor:
         return filter_dict if filter_dict else None
 
 
-class VectorStoreAdapter(ABC):
-    """Abstract base class for VectorStore adapters."""
+class MemoryVectorStoreBase(ABC):
+    """Abstract base class for memory vector stores.
 
-    def __init__(self, vectorstore: VectorStore, embeddings: Embeddings):
-        self.vectorstore = vectorstore
-        self.embeddings = embeddings
+    This is the base interface that all memory vector stores must implement,
+    regardless of the underlying storage technology (LangChain, LanceDB, etc.).
+    """
 
     @abstractmethod
     async def add_memories(self, memories: list[MemoryRecord]) -> list[str]:
@@ -329,6 +329,43 @@ class VectorStoreAdapter(ABC):
             return field_value.split(",") if field_value else []
         return []
 
+    def generate_memory_hash(self, memory: MemoryRecord) -> str:
+        """Generate a stable hash for a memory based on text, user_id, and session_id.
+
+        Args:
+            memory: MemoryRecord to hash
+
+        Returns:
+            A stable hash string
+        """
+        # Use the same hash logic as long_term_memory.py for consistency
+        return generate_memory_hash(memory)
+
+
+# Backwards compatibility alias
+VectorStoreAdapter = MemoryVectorStoreBase
+
+
+class LangChainVectorStoreAdapter(MemoryVectorStoreBase):
+    """Adapter for LangChain VectorStore implementations.
+
+    This adapter requires a LangChain VectorStore and Embeddings instance.
+    """
+
+    def __init__(
+        self,
+        vectorstore: VectorStore,
+        embeddings: Embeddings,
+    ):
+        """Initialize the LangChain adapter.
+
+        Args:
+            vectorstore: LangChain VectorStore instance (required)
+            embeddings: LangChain Embeddings instance (required)
+        """
+        self.vectorstore = vectorstore
+        self.embeddings = embeddings
+
     def memory_to_document(self, memory: MemoryRecord) -> Document:
         """Convert a MemoryRecord to a LangChain Document.
 
@@ -461,18 +498,6 @@ class VectorStoreAdapter(ABC):
             dist=score,
         )
 
-    def generate_memory_hash(self, memory: MemoryRecord) -> str:
-        """Generate a stable hash for a memory based on text, user_id, and session_id.
-
-        Args:
-            memory: MemoryRecord to hash
-
-        Returns:
-            A stable hash string
-        """
-        # Use the same hash logic as long_term_memory.py for consistency
-        return generate_memory_hash(memory)
-
     def _apply_client_side_recency_reranking(
         self, memory_results: list[MemoryRecordResult], recency_params: dict | None
     ) -> list[MemoryRecordResult]:
@@ -566,10 +591,6 @@ class VectorStoreAdapter(ABC):
 
         logger.debug(f"Converted to LangChain filter format: {filter_dict}")
         return filter_dict
-
-
-class LangChainVectorStoreAdapter(VectorStoreAdapter):
-    """Generic adapter for any LangChain VectorStore implementation."""
 
     async def add_memories(self, memories: list[MemoryRecord]) -> list[str]:
         """Add memory records to the vector store."""
@@ -813,7 +834,7 @@ class LangChainVectorStoreAdapter(VectorStoreAdapter):
         )
 
 
-class RedisVectorStoreAdapter(VectorStoreAdapter):
+class RedisVectorStoreAdapter(LangChainVectorStoreAdapter):
     """Redis adapter that uses LangChain's RedisVectorStore with Redis-specific optimizations."""
 
     vectorstore: RedisVectorStore

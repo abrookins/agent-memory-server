@@ -401,6 +401,19 @@ class Settings(BaseSettings):
     redisvl_index_prefix: str = "memory_idx"
     redisvl_indexing_algorithm: str = "HNSW"
 
+    # LanceDB Settings (alternative to Redis for vector storage)
+    lancedb_path: str = "./lancedb_data"
+    lancedb_embedding_model: str = "all-MiniLM-L6-v2"
+
+    # Storage Backend Settings
+    # "redis" = Use Redis for both storage and vector search (default)
+    # "markdown" = Use markdown files + LanceDB for file-based storage
+    storage_backend: Literal["redis", "markdown"] = "redis"
+    # Base path for markdown storage (when storage_backend="markdown")
+    markdown_storage_path: str = "./memory_data"
+    # Subdirectory for memory files
+    markdown_memories_dir: str = "memories"
+
     # Deduplication Settings (Store-Time)
     # Distance threshold for semantic similarity when deduplicating at store time
     # 0.35 works well for catching paraphrased content while avoiding false positives
